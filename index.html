@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dream11 AI GOD MODE (60 Teams)</title>
+
+<!-- OCR Library -->
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@4/dist/tesseract.min.js"></script>
+
+<style>
+body{font-family:Arial;background:#0b0b0b;color:#fff;padding:15px}
+input,select{width:100%;padding:10px;margin:5px 0;border-radius:6px;border:none}
+button{padding:12px;width:100%;margin-top:10px;background:#00e5ff;color:black;border:none;border-radius:6px}
+.team{background:#1e1e1e;margin-top:10px;padding:10px;border-radius:8px}
+.row{display:flex;gap:10px}
+.row > *{flex:1}
+label{font-size:12px;color:#aaa}
+img{max-width:100%;border-radius:8px;margin-top:5px}
+</style>
+</head>
+<body>
+
+<h2>🤖 Dream11 AI GOD MODE (60 Teams)</h2>
+<p>OCR + Auto Roles + Exposure + Credits + Toss AI</p>
+
+<!-- IMAGE OCR -->
+<h3>📸 Upload Playing XI</h3>
+<div class="row">
+  <input type="file" accept="image/*" onchange="handleOCR(event)">
+</div>
+
+<button onclick="fillDetectedPlayers()">⚡ Auto Fill Players</button>
+
+<!-- SETTINGS -->
+<div class="row">
+  <div>
+    <label>Exposure %</label>
+    <input id="exp" type="number" value="70">
+  </div>
+  <div>
+    <label>Toss</label>
+    <select id="toss">
+      <option value="none">None</option>
+      <option value="bat">Bat First</option>
+      <option value="bowl">Bowl First</option>
+    </select>
+  </div>
+</div>
+
+<div id="inputs"></div>
+
+<button onclick="generateTeams()">🚀 Generate 60 Teams</button>
+<button onclick="downloadPDF()">📄 Download PDF</button>
+
+<div id="teams"></div>
+
+<script>
+let detectedPlayers=[];
+
+// 🔥 SMART OCR
+function cleanText(line){
+ return line.replace(/[^a-zA-Z .]/g,"").trim();
+}
+
+function detectRole(name){
+ let n=name.toLowerCase();
+ if(n.includes("wk")||n.includes("keeper")) return "wk";
+ if(n.includes("bowl")) return "bowl";
+ if(n.includes("all")) return "ar";
+ return "bat";
+}
+
+async function handleOCR(event){
+ const file=event.target.files[0];
+ if(!file) return;
+
+ const { data:{text} } = await Tesseract.recognize(file,'eng');
+
+ let lines=text.split("\n");
+ let clean=lines
+  .map(cleanText)
+  .filter(x=>x.length>3 && x.split(" ").length<=3)
+  .map(x=>({name:x,role:detectRole(x)}));
+
+ detectedPlayers=[...detectedPlayers,...clean];
+ alert("OCR Done");
+}
+
+function fillDetectedPlayers(){
+ let unique=[...new Map(detectedPlayers.map(p=>[p.name,p])).values()].slice(0,24);
+ for(let i=0;i<unique.length;i++){
+  document.getElementById("p"+i).value=unique[i].name;
+  document.getElementById("r"+i).value=unique[i].role;
+ }
+}
+
+// INPUTS
+for(let i=0;i<24;i++){
+ document.getElementById("inputs").innerHTML+=
+ `<input id="p${i}" placeholder="Player ${i+1}">
+  <select id="r${i}">
+    <option value="bat">BAT</option>
+    <option value="bowl">BOWL</option>
+    <option value="ar">AR</option>
+    <option value="wk">WK</option>
+  </select>`;
+}
+
+function buildPlayers(){
+ let arr=[];
+ for(let i=0;i<24;i++){
+  let name=document.getElementById("p"+i).value;
+  let role=document.getElementById("r"+i).value;
+  if(!name) return null;
+
+  let form=Math.random()*10;
+  let sel=Math.random()*100;
+  let credits=7+Math.random()*3;
+
+  let score=form*2+(100-sel);
+  if(role==="ar") score+=20;
+
+  arr.push({name,role,score,credits,count:0});
+ }
+ return arr;
+}
+
+let tableData=[];
+
+function generateTeams(){
+ let players=buildPlayers();
+ if(!players){alert("Fill all players");return;}
+
+ let exp=parseInt(document.getElementById("exp").value)||70;
+ let maxExp=Math.ceil(60*(exp/100));
+ let toss=document.getElementById("toss").value;
+
+ let html="";
+ tableData=[];
+
+ for(let t=0;t<60;t++){
+
+  let sorted=[...players].map(p=>{
+    let bonus=0;
+    if(toss==="bat" && p.role==="bat") bonus=5;
+    if(toss==="bowl" && p.role==="bowl") bonus=5;
+    return {...p,score:p.score+bonus-(p.count*2)};
+  }).sort((a,b)=>b.score-a.score);
+
+  let team=[];
+  let credits=0;
+
+  for(let p of sorted){
+    if(team.length>=11) break;
+    if(p.count>=maxExp) continue;
+    if(credits+p.credits<=100){
+      team.push(p);
+      p.count++;
+      credits+=p.credits;
+    }
+  }
+
+  let names=team.map(p=>p.name);
+  let captain=team[0].name;
+  let vc=team[1]?.name||team[0].name;
+
+  let backup=sorted.filter(p=>!names.includes(p.name)).slice(0,4).map(p=>p.name);
+
+  html+=`<div class="team">
+  <b>Team ${t+1}</b><br>
+  ${names.join(", ")}<br>
+  ⭐ C: ${captain} | VC: ${vc}<br>
+  Backup: ${backup.join(", ")}<br>
+  Credits: ${credits.toFixed(1)}
+  </div>`;
+
+  tableData.push({team:t+1,players:names.join(", "),captain,vc,backup:backup.join(", "),credits:credits.toFixed(1)});
+ }
+
+ document.getElementById("teams").innerHTML=html;
+}
+
+function downloadPDF(){
+ if(!tableData.length){alert("Generate first");return;}
+ let win=window.open();
+ let html="<table border='1'><tr><th>Team</th><th>Players</th><th>C</th><th>VC</th><th>Backup</th><th>Credits</th></tr>";
+ tableData.forEach(t=>{
+  html+=`<tr><td>${t.team}</td><td>${t.players}</td><td>${t.captain}</td><td>${t.vc}</td><td>${t.backup}</td><td>${t.credits}</td></tr>`;
+ });
+ html+="</table>";
+ win.document.write(html);
+ win.print();
+}
+</script>
+
+</body>
+</html>
